@@ -1,0 +1,39 @@
+name: game-engine
+
+# Tests du moteur de règles (PHP pur, sans base de données), dont la simulation de
+# non-fuite d'information. Rapide : à chaque push et pull request.
+# La nuit, la simulation tourne sur 20 000 parties.
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '17 3 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+          coverage: none
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Engine, board and content tests
+        env:
+          LEAK_GAMES: ${{ github.event_name == 'schedule' && '20000' || '5000' }}
+        run: php artisan test --testsuite=Unit --filter='Game'
